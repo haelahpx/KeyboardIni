@@ -56,6 +56,12 @@ class BluetoothHidTransport(
     private val autoRePairedInAttempt = HashSet<String>()
 
     private val connectGen = AtomicInteger(0)
+    private val pendingDx = AtomicInteger(0)
+    private val pendingDy = AtomicInteger(0)
+    private val pendingWheelV = AtomicInteger(0)
+    private val pendingWheelH = AtomicInteger(0)
+    private val mouseFlushQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lastMouseSendNs = 0L
     private var timeoutRunnable: Runnable? = null
     private var registerRetryRunnable: Runnable? = null
     private var bondReceiverRegistered = false
@@ -183,17 +189,9 @@ class BluetoothHidTransport(
             BluetoothHidDevice.SUBCLASS1_COMBO,
             HidDescriptors.COMBO_DESCRIPTOR
         )
-        val outQos = BluetoothHidDeviceAppQosSettings(
-            BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT,
-            800,
-            9,
-            0,
-            11250,
-            BluetoothHidDeviceAppQosSettings.MAX
-        )
-
         val accepted = try {
-            hid.registerApp(sdp, null, outQos, executor, hidCallback)
+            // Pass null QoS so BlueZ / Windows negotiate native low-latency HID without tiny token-bucket throttling
+            hid.registerApp(sdp, null, null, executor, hidCallback)
         } catch (e: SecurityException) {
             isRegistering = false
             notifyStatus(ConnectionState.DISCONNECTED, "", "Bluetooth permission required")
@@ -564,22 +562,64 @@ class BluetoothHidTransport(
         }
     }
 
-    override fun sendMouseMove(dx: Int, dy: Int) {
-        if (dx == 0 && dy == 0) return
+    private fun scheduleMouseFlush() {
+        if (!mouseFlushQueued.compareAndSet(false, true)) return
         executor.execute {
-            var remX = dx
-            var remY = dy
-            while (remX != 0 || remY != 0) {
-                val stepX = remX.coerceIn(-127, 127)
-                val stepY = remY.coerceIn(-127, 127)
-                sendMouseReport(pressedButtons, stepX, stepY, 0, 0)
-                remX -= stepX
-                remY -= stepY
-                if (abs(remX) > 0 || abs(remY) > 0) {
-                    Thread.sleep(2)
+            try {
+                while (true) {
+                    // Pace to ~125Hz (8ms) max so Bluetooth L2CAP never builds a laggy backlog
+                    val nowNs = System.nanoTime()
+                    val elapsedNs = nowNs - lastMouseSendNs
+                    val minIntervalNs = 8_000_000L
+                    if (elapsedNs in 1 until minIntervalNs) {
+                        val waitMs = (minIntervalNs - elapsedNs) / 1_000_000L
+                        if (waitMs > 0) Thread.sleep(waitMs)
+                    }
+
+                    val dx = pendingDx.getAndSet(0)
+                    val dy = pendingDy.getAndSet(0)
+                    val wv = pendingWheelV.getAndSet(0)
+                    val wh = pendingWheelH.getAndSet(0)
+                    if (dx == 0 && dy == 0 && wv == 0 && wh == 0) {
+                        mouseFlushQueued.set(false)
+                        // Re-check in case new movement arrived right before clearing flag
+                        if (pendingDx.get() == 0 && pendingDy.get() == 0 &&
+                            pendingWheelV.get() == 0 && pendingWheelH.get() == 0
+                        ) {
+                            break
+                        }
+                        if (!mouseFlushQueued.compareAndSet(false, true)) break
+                        continue
+                    }
+
+                    var remX = dx
+                    var remY = dy
+                    var remWv = wv
+                    var remWh = wh
+                    while (remX != 0 || remY != 0 || remWv != 0 || remWh != 0) {
+                        val stepX = remX.coerceIn(-127, 127)
+                        val stepY = remY.coerceIn(-127, 127)
+                        val stepWv = remWv.coerceIn(-127, 127)
+                        val stepWh = remWh.coerceIn(-127, 127)
+                        sendMouseReport(pressedButtons, stepX, stepY, stepWv, stepWh)
+                        lastMouseSendNs = System.nanoTime()
+                        remX -= stepX
+                        remY -= stepY
+                        remWv -= stepWv
+                        remWh -= stepWh
+                    }
                 }
+            } catch (_: InterruptedException) {
+                mouseFlushQueued.set(false)
             }
         }
+    }
+
+    override fun sendMouseMove(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        pendingDx.addAndGet(dx)
+        pendingDy.addAndGet(dy)
+        scheduleMouseFlush()
     }
 
     override fun sendMouseButton(buttonMask: Int, pressed: Boolean) {
@@ -597,16 +637,16 @@ class BluetoothHidTransport(
         executor.execute {
             val down = pressedButtons or buttonMask
             sendMouseReport(down, 0, 0, 0, 0)
-            Thread.sleep(15)
+            Thread.sleep(12)
             sendMouseReport(pressedButtons and buttonMask.inv(), 0, 0, 0, 0)
         }
     }
 
     override fun sendScroll(dy: Int, dx: Int) {
         if (dy == 0 && dx == 0) return
-        executor.execute {
-            sendMouseReport(pressedButtons, 0, 0, dy.coerceIn(-127, 127), dx.coerceIn(-127, 127))
-        }
+        pendingWheelV.addAndGet(dy)
+        pendingWheelH.addAndGet(dx)
+        scheduleMouseFlush()
     }
 
     override fun sendZoom(delta: Int) {
