@@ -59,9 +59,12 @@ class TouchpadView @JvmOverloads constructor(
     private val doubleTapWindowMs = 260L
 
     private val bgRect = RectF()
+    private val clipPath = Path()
     private val mouseRect = RectF()
     private val wheelRect = RectF()
     private val chevronPath = Path()
+    private var glowRadius = 0f
+    private var cachedGlowShader: RadialGradient? = null
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -139,6 +142,15 @@ class TouchpadView @JvmOverloads constructor(
         super.onSizeChanged(w, h, oldw, oldh)
         val inset = dp(0.6f)
         bgRect.set(inset, inset, w - inset, h - inset)
+        clipPath.reset()
+        clipPath.addRoundRect(bgRect, cornerRadius, cornerRadius, Path.Direction.CW)
+        glowRadius = dp(58f)
+        cachedGlowShader = RadialGradient(
+            0f, 0f, glowRadius,
+            glowColor, 0x00000000,
+            Shader.TileMode.CLAMP
+        )
+        glowPaint.shader = cachedGlowShader
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -148,21 +160,15 @@ class TouchpadView @JvmOverloads constructor(
         canvas.drawRoundRect(bgRect, cornerRadius, cornerRadius, bgPaint)
         canvas.drawRoundRect(bgRect, cornerRadius, cornerRadius, borderPaint)
 
-        // Subtle touch glow circles under every active finger (1, 2, or 3+ fingers)
-        if (activeDots.isNotEmpty() && mode != Mode.EDGE_SCROLL) {
-            val radius = dp(58f)
+        // Subtle touch glow circles under every active finger (zero allocations per frame)
+        if (activeDots.isNotEmpty() && mode != Mode.EDGE_SCROLL && cachedGlowShader != null) {
             canvas.save()
-            val clipPath = Path().apply {
-                addRoundRect(bgRect, cornerRadius, cornerRadius, Path.Direction.CW)
-            }
             canvas.clipPath(clipPath)
             for (dot in activeDots) {
-                glowPaint.shader = RadialGradient(
-                    dot.x, dot.y, radius,
-                    glowColor, 0x00000000,
-                    Shader.TileMode.CLAMP
-                )
-                canvas.drawCircle(dot.x, dot.y, radius, glowPaint)
+                canvas.save()
+                canvas.translate(dot.x, dot.y)
+                canvas.drawCircle(0f, 0f, glowRadius, glowPaint)
+                canvas.restore()
             }
             canvas.restore()
         }
@@ -362,7 +368,7 @@ class TouchpadView @JvmOverloads constructor(
                     // Gentle pointer acceleration for fast flicks
                     val dist = hypot(rawDx.toDouble(), rawDy.toDouble()).toFloat()
                     val accel = 1f + (dist / dp(18f)).coerceAtMost(2.2f).pow(1.25f) * 0.45f
-                    val scale = sensitivity * accel * (160f / resources.displayMetrics.densityDpi) * 1.35f
+                    val scale = sensitivity * accel * (160f / resources.displayMetrics.densityDpi) * 1.65f
 
                     remX += rawDx * scale
                     remY += rawDy * scale

@@ -529,19 +529,20 @@ class BluetoothHidTransport(
         }
     }
 
+    private val mouseReportBuf = ByteArray(5)
+    private val keyReportBuf = ByteArray(8)
+
     @SuppressLint("MissingPermission")
     private fun sendMouseReport(buttons: Int, dx: Int, dy: Int, wheelV: Int, wheelH: Int) {
         val hid = hidDevice ?: return
         val host = connectedHost ?: return
-        val report = byteArrayOf(
-            (buttons and 0x07).toByte(),
-            dx.coerceIn(-127, 127).toByte(),
-            dy.coerceIn(-127, 127).toByte(),
-            wheelV.coerceIn(-127, 127).toByte(),
-            wheelH.coerceIn(-127, 127).toByte()
-        )
+        mouseReportBuf[0] = (buttons and 0x07).toByte()
+        mouseReportBuf[1] = dx.coerceIn(-127, 127).toByte()
+        mouseReportBuf[2] = dy.coerceIn(-127, 127).toByte()
+        mouseReportBuf[3] = wheelV.coerceIn(-127, 127).toByte()
+        mouseReportBuf[4] = wheelH.coerceIn(-127, 127).toByte()
         try {
-            hid.sendReport(host, HidDescriptors.REPORT_ID_MOUSE, report)
+            hid.sendReport(host, HidDescriptors.REPORT_ID_MOUSE, mouseReportBuf)
         } catch (_: Exception) {
         }
     }
@@ -550,14 +551,16 @@ class BluetoothHidTransport(
     private fun sendKeyboardReport(modifiers: Int, keyUsage: Int) {
         val hid = hidDevice ?: return
         val host = connectedHost ?: return
-        val report = byteArrayOf(
-            (modifiers and 0xFF).toByte(),
-            0x00,
-            (keyUsage and 0xFF).toByte(),
-            0x00, 0x00, 0x00, 0x00, 0x00
-        )
+        keyReportBuf[0] = (modifiers and 0xFF).toByte()
+        keyReportBuf[1] = 0x00
+        keyReportBuf[2] = (keyUsage and 0xFF).toByte()
+        keyReportBuf[3] = 0x00
+        keyReportBuf[4] = 0x00
+        keyReportBuf[5] = 0x00
+        keyReportBuf[6] = 0x00
+        keyReportBuf[7] = 0x00
         try {
-            hid.sendReport(host, HidDescriptors.REPORT_ID_KEYBOARD, report)
+            hid.sendReport(host, HidDescriptors.REPORT_ID_KEYBOARD, keyReportBuf)
         } catch (_: Exception) {
         }
     }
@@ -567,10 +570,10 @@ class BluetoothHidTransport(
         executor.execute {
             try {
                 while (true) {
-                    // Pace to ~125Hz (8ms) max so Bluetooth L2CAP never builds a laggy backlog
+                    // Pace to ~66Hz (15ms) so Bluetooth Classic L2CAP never stalls or builds TX lag
                     val nowNs = System.nanoTime()
                     val elapsedNs = nowNs - lastMouseSendNs
-                    val minIntervalNs = 8_000_000L
+                    val minIntervalNs = 15_000_000L
                     if (elapsedNs in 1 until minIntervalNs) {
                         val waitMs = (minIntervalNs - elapsedNs) / 1_000_000L
                         if (waitMs > 0) Thread.sleep(waitMs)
