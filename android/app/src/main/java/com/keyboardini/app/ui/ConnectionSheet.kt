@@ -158,6 +158,11 @@ class ConnectionSheet(
                 onSelectBluetooth(device)
                 dialog.dismiss()
             }
+            item.setOnLongClickListener {
+                btTransport.rePairAndConnect(device)
+                dialog.dismiss()
+                true
+            }
             container.addView(item)
         }
     }

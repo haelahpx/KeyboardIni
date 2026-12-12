@@ -9,7 +9,10 @@ import android.bluetooth.BluetoothHidDeviceAppQosSettings
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -48,10 +51,68 @@ class BluetoothHidTransport(
     @Volatile private var pressedButtons = 0
     @Volatile private var pendingConnectDevice: BluetoothDevice? = null
     @Volatile private var activeTargetDevice: BluetoothDevice? = null
+    @Volatile private var rePairingDevice: BluetoothDevice? = null
+    @Volatile private var rePairStep = 0 // 0=idle, 1=waiting unpair, 2=waiting pair
+    private val autoRePairedInAttempt = HashSet<String>()
 
     private val connectGen = AtomicInteger(0)
     private var timeoutRunnable: Runnable? = null
     private var registerRetryRunnable: Runnable? = null
+    private var bondReceiverRegistered = false
+
+    private val bondStateReceiver = object : BroadcastReceiver() {
+        @SuppressLint("MissingPermission")
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            if (intent?.action != BluetoothDevice.ACTION_BOND_STATE_CHANGED) return
+            @Suppress("DEPRECATION")
+            val dev = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
+            val target = rePairingDevice ?: return
+            if (dev.address != target.address) return
+
+            val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
+            val prev = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.ERROR)
+            val name = try {
+                dev.name ?: dev.address
+            } catch (_: SecurityException) {
+                dev.address
+            }
+            Log.d(TAG, "Bond state changed for $name: $prev -> $state (step=$rePairStep)")
+
+            if (rePairStep == 1 && state == BluetoothDevice.BOND_NONE) {
+                rePairStep = 2
+                notifyStatus(ConnectionState.CONNECTING, name, "Pairing with $name — tap Pair…")
+                mainHandler.postDelayed({
+                    try {
+                        dev.createBond()
+                    } catch (_: Exception) {
+                        rePairStep = 0
+                        rePairingDevice = null
+                        notifyStatus(ConnectionState.DISCONNECTED, "", "Could not start pairing with $name")
+                    }
+                }, 350)
+            } else if (rePairStep == 2 && state == BluetoothDevice.BOND_BONDED) {
+                rePairStep = 0
+                rePairingDevice = null
+                notifyStatus(ConnectionState.CONNECTING, name, "Paired! Connecting…")
+                mainHandler.postDelayed({
+                    ensureRegistered()
+                    connectToDevice(dev, allowAutoRePair = false)
+                }, 450)
+            } else if (rePairStep == 2 && prev == BluetoothDevice.BOND_BONDING && state == BluetoothDevice.BOND_NONE) {
+                rePairStep = 0
+                rePairingDevice = null
+                notifyStatus(ConnectionState.DISCONNECTED, "", "Pairing cancelled or rejected by $name")
+            }
+        }
+    }
+
+    init {
+        try {
+            appContext.registerReceiver(bondStateReceiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED))
+            bondReceiverRegistered = true
+        } catch (_: Exception) {
+        }
+    }
 
     fun hasBluetoothPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -181,7 +242,54 @@ class BluetoothHidTransport(
     }
 
     @SuppressLint("MissingPermission")
-    fun connectToDevice(device: BluetoothDevice) {
+    fun rePairAndConnect(device: BluetoothDevice) {
+        if (!hasBluetoothPermission() || !isBluetoothEnabled()) return
+        val name = try {
+            device.name ?: device.address
+        } catch (_: SecurityException) {
+            device.address
+        }
+        connectGen.incrementAndGet()
+        cancelTimeout()
+        activeTargetDevice = device
+        rePairingDevice = device
+
+        if (device.bondState == BluetoothDevice.BOND_BONDED) {
+            rePairStep = 1
+            notifyStatus(ConnectionState.CONNECTING, name, "Refreshing pairing with $name…")
+            val removed = try {
+                val m = device.javaClass.getMethod("removeBond")
+                (m.invoke(device) as? Boolean) ?: false
+            } catch (e: Exception) {
+                Log.w(TAG, "removeBond failed: ${e.message}")
+                false
+            }
+            if (!removed) {
+                rePairStep = 2
+                notifyStatus(ConnectionState.CONNECTING, name, "Pairing with $name — tap Pair…")
+                try {
+                    device.createBond()
+                } catch (_: Exception) {
+                    rePairStep = 0
+                    rePairingDevice = null
+                    notifyStatus(ConnectionState.DISCONNECTED, "", "Unpair & re-pair $name in Bluetooth settings")
+                }
+            }
+        } else {
+            rePairStep = 2
+            notifyStatus(ConnectionState.CONNECTING, name, "Pairing with $name — tap Pair…")
+            try {
+                device.createBond()
+            } catch (_: Exception) {
+                rePairStep = 0
+                rePairingDevice = null
+                notifyStatus(ConnectionState.DISCONNECTED, "", "Pair $name in Bluetooth settings first")
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun connectToDevice(device: BluetoothDevice, allowAutoRePair: Boolean = true) {
         if (!hasBluetoothPermission()) {
             notifyStatus(ConnectionState.DISCONNECTED, "", "Bluetooth permission required")
             return
@@ -194,16 +302,18 @@ class BluetoothHidTransport(
         val name = device.name ?: device.address
         val gen = connectGen.incrementAndGet()
         activeTargetDevice = device
+        rePairStep = 0
+        rePairingDevice = null
+        if (allowAutoRePair) {
+            autoRePairedInAttempt.remove(device.address)
+        } else {
+            autoRePairedInAttempt.add(device.address)
+        }
         cancelTimeout()
 
         // If device isn't bonded anymore, trigger system pairing dialog directly
         if (device.bondState != BluetoothDevice.BOND_BONDED) {
-            notifyStatus(ConnectionState.CONNECTING, name, "Pairing with $name…")
-            try {
-                device.createBond()
-            } catch (_: Exception) {
-                notifyStatus(ConnectionState.DISCONNECTED, "", "Pair $name in Bluetooth settings first")
-            }
+            rePairAndConnect(device)
             return
         }
 
@@ -372,8 +482,16 @@ class BluetoothHidTransport(
                     }
                     if (wasConnected || wasTarget) {
                         cancelTimeout()
-                        val msg = if (wasConnected) "" else "Connection rejected by $name — re-pair if needed"
-                        notifyStatus(ConnectionState.DISCONNECTED, "", msg)
+                        if (!wasConnected && rePairStep == 0 && !autoRePairedInAttempt.contains(device.address)) {
+                            // Likely stale/mismatched Bluetooth link key (e.g. dual-boot or re-paired PC):
+                            // automatically forget the stale bond, trigger fresh pairing, and reconnect!
+                            autoRePairedInAttempt.add(device.address)
+                            Log.d(TAG, "Connection rejected for $name — auto forgetting & re-pairing…")
+                            mainHandler.post { rePairAndConnect(device) }
+                        } else if (rePairStep == 0) {
+                            val msg = if (wasConnected) "" else "Could not connect to $name — ensure PC is discoverable"
+                            notifyStatus(ConnectionState.DISCONNECTED, "", msg)
+                        }
                     }
                 }
             }
@@ -592,6 +710,13 @@ class BluetoothHidTransport(
         connectGen.incrementAndGet()
         cancelTimeout()
         registerRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+        if (bondReceiverRegistered) {
+            try {
+                appContext.unregisterReceiver(bondStateReceiver)
+            } catch (_: Exception) {
+            }
+            bondReceiverRegistered = false
+        }
         try {
             connectedHost?.let { hidDevice?.disconnect(it) }
             if (isAppRegistered) {
