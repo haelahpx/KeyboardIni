@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Studio Ini Dark Palette -->
+    <color name="bg_surface">#121214</color>
+    <color name="bg_topbar">#121214</color>
+    <color name="bg_sheet">#1A1A1E</color>
+    <color name="bg_card">#242429</color>
+    <color name="bg_card_elevated">#1E1E24</color>
+    <color name="divider">#24F4F0E7</color>
+
+    <color name="text_primary">#F4F0E7</color>
+    <color name="text_secondary">#A19E95</color>
+    <color name="icon_tint">#F4F0E7</color>
+
+    <!-- Touchpad surface -->
+    <color name="touchpad_bg">#1D1D23</color>
+    <color name="touchpad_border">#30303B</color>
+    <color name="touchpad_watermark">#474756</color>
+    <color name="touchpad_scroll_track">#434352</color>
+    <color name="touchpad_scroll_active">#8C85ED</color>
+    <color name="touchpad_touch_glow">#458C85ED</color>
+
+    <!-- Studio Ini Primary Mouse Buttons -->
+    <color name="mouse_btn_bg">#5148C4</color>
+    <color name="mouse_btn_pressed">#8C85ED</color>
+    <color name="mouse_btn_text">#F4F0E7</color>
+
+    <!-- Accent & status -->
+    <color name="accent">#8C85ED</color>
+    <color name="accent_light">#8C85ED</color>
+    <color name="accent_soft">#2B2752</color>
+    <color name="status_connected">#10B981</color>
+    <color name="status_connecting">#F59E0B</color>
+    <color name="status_disconnected">#6B6963</color>
+
+    <!-- Key chips -->
+    <color name="key_chip_bg">#242429</color>
+    <color name="key_chip_active">#8C85ED</color>
+    <color name="key_chip_text">#F4F0E7</color>
+    <color name="key_chip_text_active">#121214</color>
+</resources>

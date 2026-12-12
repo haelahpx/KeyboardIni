@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KeyboardIni — Zero-PC-App Bluetooth Mouse, Keyboard &amp; Gamepad for Android</title>
+<meta name="description" content="Turn your Android phone into a wireless Bluetooth HID Mouse, Keyboard, Media Remote, Slides Presenter &amp; Gamepad for Linux, Windows &amp; macOS — zero desktop software required." />
+<link rel="icon" type="image/svg+xml" href="keyboardini.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #09090b;
+    --surface: rgba(24, 24, 27, 0.84);
+    --surface-2: rgba(32, 32, 38, 0.9);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.18);
+    --text: #f5f5f7;
+    --text-2: #a1a1aa;
+    --text-3: #71717a;
+    --accent: #8c85ed;
+    --accent-dark: #5148c4;
+    --cyan: #64d2ff;
+    --green: #30d158;
+    --paper: #f4f0e7;
+    --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.6;
+    background-image:
+      radial-gradient(900px 520px at 18% -8%, rgba(140, 133, 237, 0.16), transparent 60%),
+      radial-gradient(900px 520px at 82% -5%, rgba(100, 210, 255, 0.11), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+
+  /* Nav */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(9, 9, 11, 0.78);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    gap: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 14px;
+    color: var(--text-2);
+  }
+
+  .nav-links a:hover { color: var(--text); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .btn:hover { background: rgba(255, 255, 255, 0.12); border-color: var(--border-strong); transform: translateY(-1px); }
+
+  .btn.primary {
+    background: var(--accent);
+    color: #0b0b10;
+    border-color: var(--accent);
+    box-shadow: 0 8px 28px rgba(140, 133, 237, 0.28);
+  }
+
+  .btn.primary:hover { background: #a19bf4; border-color: #a19bf4; }
+  .btn.lg { padding: 14px 24px; font-size: 15px; border-radius: 12px; }
+
+  /* Hero */
+  .hero {
+    padding: 72px 0 56px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 48px;
+    align-items: center;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    background: rgba(140, 133, 237, 0.12);
+    border: 1px solid rgba(140, 133, 237, 0.28);
+    margin-bottom: 20px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+  }
+
+  h1 {
+    font-size: clamp(36px, 5vw, 54px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    margin-bottom: 18px;
+  }
+
+  h1 span {
+    background: linear-gradient(135deg, #f5f5f7 20%, #8c85ed 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .lead {
+    font-size: 17px;
+    color: var(--text-2);
+    max-width: 540px;
+    margin-bottom: 28px;
+  }
+
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    font-size: 13px;
+    color: var(--text-3);
+  }
+
+  .stats strong { color: var(--text-2); font-weight: 600; }
+
+  /* Interactive Phone Mockup */
+  .phone-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .mode-switcher {
+    display: inline-flex;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .mode-btn.active {
+    background: var(--accent);
+    color: #0b0b10;
+  }
+
+  .phone {
+    width: 300px;
+    background: var(--paper);
+    color: #1c1c1c;
+    border-radius: 34px;
+    padding: 16px;
+    border: 6px solid #222228;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .phone-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .phone-status {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .phone-sub {
+    font-size: 10px;
+    color: #5c5a55;
+    font-weight: 500;
+  }
+
+  .phone-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #e4e1f8;
+    color: #5148c4;
+  }
+
+  .touchpad-box {
+    position: relative;
+    height: 280px;
+    background: #1c1c1c;
+    border-radius: 20px;
+    border: 1px solid #333;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: crosshair;
+    user-select: none;
+  }
+
+  .touchpad-glow {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(140, 133, 237, 0.45), transparent 70%);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .touchpad-hint {
+    color: #5c5a55;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+  }
+
+  .scroll-strip {
+    position: absolute;
+    right: 10px;
+    top: 24px;
+    bottom: 24px;
+    width: 4px;
+    border-radius: 4px;
+    background: #44423e;
+  }
+
+  .mouse-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .mouse-btn {
+    height: 46px;
+    border-radius: 14px;
+    background: var(--accent);
+    color: #1c1c1c;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.1s ease;
+  }
+
+  .mouse-btn:active { transform: scale(0.97); background: var(--accent-dark); color: #fff; }
+
+  .mock-panel { display: none; min-height: 336px; flex-direction: column; gap: 10px; }
+  .mock-panel.active { display: flex; }
+
+  .mock-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .mock-tile {
+    background: #eae5d9;
+    border-radius: 14px;
+    padding: 16px 8px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #1c1c1c;
+  }
+
+  .mock-tile.accent { background: var(--accent); }
+  .mock-tile span { display: block; font-size: 10px; color: #5c5a55; font-weight: 500; margin-top: 2px; }
+
+  .gp-box {
+    background: #1c1c1c;
+    border-radius: 20px;
+    padding: 18px 14px;
+    color: #f4f0e7;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .gp-row { display: flex; justify-content: space-between; align-items: center; }
+
+  .gp-stick {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: 2px solid #444;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .gp-knob {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .gp-btns {
+    display: grid;
+    grid-template-columns: repeat(2, 34px);
+    gap: 8px;
+  }
+
+  .gp-b {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #2c2c34;
+    border: 1px solid #444;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  /* Sections */
+  section { padding: 56px 0; }
+  .sec-head { margin-bottom: 32px; }
+  .sec-eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .sec-title {
+    font-size: clamp(24px, 3.2vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    margin-bottom: 8px;
+  }
+  .sec-sub { color: var(--text-2); max-width: 620px; font-size: 15px; }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .card:hover { border-color: rgba(140, 133, 237, 0.4); transform: translateY(-2px); }
+
+  .card-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(140, 133, 237, 0.14);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    margin-bottom: 14px;
+  }
+
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.01em; }
+  .card p { font-size: 14px; color: var(--text-2); }
+
+  /* Steps */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(140, 133, 237, 0.16);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  /* Download Banner */
+  .dl-banner {
+    background: linear-gradient(135deg, rgba(140, 133, 237, 0.16), rgba(100, 210, 255, 0.08));
+    border: 1px solid rgba(140, 133, 237, 0.3);
+    border-radius: 22px;
+    padding: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .dl-banner h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .dl-banner p { color: var(--text-2); font-size: 15px; max-width: 560px; }
+
+  .compat {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  .chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 28px 0 42px;
+    color: var(--text-3);
+    font-size: 13px;
+  }
+
+  .footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .footer-links { display: flex; gap: 18px; }
+  .footer-links a:hover { color: var(--text); }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; padding-top: 42px; }
+    .cards, .steps { grid-template-columns: 1fr; }
+    .nav-links a.hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav-inner">
+    <a class="brand" href="#">
+      <img src="keyboardini.svg" alt="KeyboardIni logo" />
+      <span>KeyboardIni</span>
+    </a>
+    <div class="nav-links">
+      <a class="hide-sm" href="#features">Features</a>
+      <a class="hide-sm" href="#setup">How It Works</a>
+      <a href="https://github.com/haelahpx/KeyboardIni" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn primary" href="https://github.com/haelahpx/KeyboardIni/releases/latest/download/KeyboardIni-v1.0.0.apk" download>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download APK
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="pill">
+        <span class="dot"></span>
+        Bluetooth HID · Zero Desktop App · Open Source (MIT)
+      </div>
+      <h1>Your phone as a <span>wireless mouse &amp; keyboard.</span></h1>
+      <p class="lead">
+        Control <strong>Linux, Windows, and macOS</strong> straight from your Android phone over native Bluetooth HID — no companion server, no drivers, no Internet permission, and under <strong>1 MB</strong>.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary lg" href="https://github.com/haelahpx/KeyboardIni/releases/latest/download/KeyboardIni-v1.0.0.apk" download>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download APK (v1.0.0)
+        </a>
+        <a class="btn lg" href="https://github.com/haelahpx/KeyboardIni" target="_blank" rel="noopener">
+          View Source on GitHub
+        </a>
+      </div>
+      <div class="stats">
+        <span><strong>~991 KB</strong> APK size</span>
+        <span><strong>Android 9+</strong> (API 28+)</span>
+        <span><strong>0</strong> PC software needed</span>
+        <span><strong>100%</strong> Offline</span>
+      </div>
+      <div class="compat">
+        <span class="chip">Linux</span>
+        <span class="chip">Windows 10 / 11</span>
+        <span class="chip">macOS</span>
+        <span class="chip">Steam Deck</span>
+        <span class="chip">Android TV</span>
+      </div>
+    </div>
+
+    <div class="phone-wrap">
+      <div class="mode-switcher" role="tablist">
+        <button class="mode-btn active" data-mode="touchpad">Touchpad</button>
+        <button class="mode-btn" data-mode="media">Media</button>
+        <button class="mode-btn" data-mode="gamepad">Gamepad</button>
+      </div>
+
+      <div class="phone">
+        <div class="phone-top">
+          <div>
+            <div class="phone-status"><span class="dot"></span> KeyboardIni</div>
+            <div class="phone-sub">haelahpx-pc • Bluetooth</div>
+          </div>
+          <span class="phone-badge">HID READY</span>
+        </div>
+
+        <div class="mock-panel active" id="panel-touchpad">
+          <div class="touchpad-box" id="demoTouchpad">
+            <div class="touchpad-glow" id="demoGlow"></div>
+            <div class="touchpad-hint" id="demoHint">MOVE CURSOR HERE</div>
+            <div class="scroll-strip"></div>
+          </div>
+          <div class="mouse-row">
+            <div class="mouse-btn" id="demoLeft">Left</div>
+            <div class="mouse-btn" id="demoRight">Right</div>
+          </div>
+        </div>
+
+        <div class="mock-panel" id="panel-media">
+          <div class="mock-grid">
+            <div class="mock-tile">Prev<span>Track</span></div>
+            <div class="mock-tile accent">Play / Pause<span>Space</span></div>
+            <div class="mock-tile">Next<span>Track</span></div>
+            <div class="mock-tile">Vol -<span>Down</span></div>
+            <div class="mock-tile">Mute<span>Toggle</span></div>
+            <div class="mock-tile">Vol +<span>Up</span></div>
+          </div>
+          <div class="mock-grid" style="grid-template-columns: 1fr 1fr; margin-top: 4px;">
+            <div class="mock-tile">Copy<span>Ctrl + C</span></div>
+            <div class="mock-tile">Paste<span>Ctrl + V</span></div>
+            <div class="mock-tile">Alt + Tab<span>Switch App</span></div>
+            <div class="mock-tile">Lock PC<span>Super + L</span></div>
+          </div>
+        </div>
+
+        <div class="mock-panel" id="panel-gamepad">
+          <div class="gp-box">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#a1a1aa;">
+              <span>PS / XBOX</span>
+              <span style="color:#8c85ed;font-weight:700;">GYRO AIM</span>
+            </div>
+            <div class="gp-row">
+              <div class="gp-stick"><div class="gp-knob"></div></div>
+              <div class="gp-btns">
+                <div class="gp-b">△</div>
+                <div class="gp-b">○</div>
+                <div class="gp-b">□</div>
+                <div class="gp-b">✕</div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#71717a;">
+              <span>L1 / L2</span>
+              <span>DEFAULT · FPS · RACING</span>
+              <span>R1 / R2</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="sec-head">
+      <div class="sec-eyebrow">Features</div>
+      <h2 class="sec-title">Everything you need, nothing installed on your PC.</h2>
+      <p class="sec-sub">Built in pure native Kotlin with Android's Bluetooth HID Device profile so any desktop treats your phone like a real hardware keyboard and mouse.</p>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-icon">✦</div>
+        <h3>Zero Desktop Software</h3>
+        <p>Works directly on Linux, Windows, macOS, and Steam Deck without running any background daemon or firewall setup.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⚡</div>
+        <h3>Sub-1 MB Native APK</h3>
+        <p>No Flutter, no React Native, no Compose overhead. Launches instantly and sips battery with a ~991 KB release APK.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">◎</div>
+        <h3>Precision Touchpad &amp; Air Mouse</h3>
+        <p>Multi-touch tap, right-click, 2-finger scroll, pinch-to-zoom, 3-finger workspace swipes, plus gyroscope Air Mouse.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⌨</div>
+        <h3>Full Keyboard + Quick Bar</h3>
+        <p>Type using your favorite Android keyboard with sticky Ctrl/Alt/Super modifiers, F1–F12, arrows, and 1-tap clipboard paste.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎮</div>
+        <h3>Customizable Gamepad</h3>
+        <p>Switch between PlayStation &amp; Xbox layouts, FPS/Racing presets, drag-to-edit controls, and Gyro Aim / Steer.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔒</div>
+        <h3>100% Offline &amp; Open Source</h3>
+        <p>No Internet permission, no telemetry, no ads. Auditable MIT-licensed Kotlin source code built openly on GitHub Actions.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="setup">
+    <div class="sec-head">
+      <div class="sec-eyebrow">3-Step Setup</div>
+      <h2 class="sec-title">Connected in 10 seconds.</h2>
+      <p class="sec-sub">Pair once like any regular Bluetooth mouse and KeyboardIni auto-reconnects every time you open it.</p>
+    </div>
+
+    <div class="steps">
+      <div class="card">
+        <div class="step-num">1</div>
+        <h3>Download &amp; Install APK</h3>
+        <p>Tap <strong>Download APK</strong> above on your Android phone (Android 9 or newer) and install KeyboardIni.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">2</div>
+        <h3>Pair in Bluetooth Settings</h3>
+        <p>Pair your phone with your Linux, Windows, or macOS computer using standard Bluetooth settings.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">3</div>
+        <h3>Tap Your PC &amp; Control</h3>
+        <p>Open KeyboardIni, tap the top bar, and select your computer. Instant wireless mouse &amp; keyboard!</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="dl-banner">
+      <div>
+        <h2>Ready to ditch the extra mouse?</h2>
+        <p>Download the latest signed open-source APK directly from GitHub Releases or inspect the full source code.</p>
+      </div>
+      <div class="cta-row" style="margin:0;">
+        <a class="btn primary lg" href="https://github.com/haelahpx/KeyboardIni/releases/latest/download/KeyboardIni-v1.0.0.apk" download>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download APK (991 KB)
+        </a>
+        <a class="btn lg" href="https://github.com/haelahpx/KeyboardIni/releases" target="_blank" rel="noopener">
+          All Releases
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <span>KeyboardIni · Open-source under MIT License · Made by <a href="https://github.com/haelahpx" target="_blank" rel="noopener" style="color:var(--text-2);">haelahpx</a></span>
+    <div class="footer-links">
+      <a href="https://github.com/haelahpx/KeyboardIni" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/haelahpx/KeyboardIni/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/haelahpx/KeyboardIni/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Interactive mode switcher in phone preview
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.mock-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.mode).classList.add('active');
+    });
+  });
+
+  // Interactive touchpad glow preview
+  const pad = document.getElementById('demoTouchpad');
+  const glow = document.getElementById('demoGlow');
+  const hint = document.getElementById('demoHint');
+  pad.addEventListener('pointermove', e => {
+    const r = pad.getBoundingClientRect();
+    glow.style.left = (e.clientX - r.left) + 'px';
+    glow.style.top = (e.clientY - r.top) + 'px';
+    glow.style.opacity = '1';
+  });
+  pad.addEventListener('pointerleave', () => { glow.style.opacity = '0'; });
+  document.getElementById('demoLeft').addEventListener('click', () => { hint.textContent = 'LEFT CLICK'; });
+  document.getElementById('demoRight').addEventListener('click', () => { hint.textContent = 'RIGHT CLICK'; });
+</script>
+</body>
+</html>
