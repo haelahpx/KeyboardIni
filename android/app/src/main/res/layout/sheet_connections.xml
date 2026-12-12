@@ -105,6 +105,20 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/btnMakeDiscoverable"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_card"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="Discoverable"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
                     android:id="@+id/btnOpenBtSettings"
                     android:layout_width="wrap_content"
                     android:layout_height="30dp"

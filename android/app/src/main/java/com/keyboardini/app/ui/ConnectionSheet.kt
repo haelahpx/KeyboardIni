@@ -2,6 +2,7 @@ package com.keyboardini.app.ui
 
 import android.annotation.SuppressLint
 import android.app.Dialog
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
@@ -55,6 +56,7 @@ class ConnectionSheet(
         val btnDisconnect = view.findViewById<Button>(R.id.btnDisconnect)
         val savedSection = view.findViewById<LinearLayout>(R.id.savedSection)
         val savedDeviceList = view.findViewById<LinearLayout>(R.id.savedDeviceList)
+        val btnMakeDiscoverable = view.findViewById<TextView>(R.id.btnMakeDiscoverable)
         val btnOpenBtSettings = view.findViewById<TextView>(R.id.btnOpenBtSettings)
         val btDeviceList = view.findViewById<LinearLayout>(R.id.btDeviceList)
 
@@ -94,6 +96,23 @@ class ConnectionSheet(
         }
         renderSavedDevices()
 
+        btnMakeDiscoverable.setOnClickListener {
+            if (!btTransport.hasBluetoothPermission()) {
+                onRequestBtPermission()
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            btTransport.ensureRegistered()
+            val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
+                putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
+            }
+            try {
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            }
+        }
+
         btnOpenBtSettings.setOnClickListener {
             context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
         }
@@ -113,10 +132,17 @@ class ConnectionSheet(
             return
         }
         if (!btTransport.isBluetoothEnabled()) {
-            addEmptyRow(container, "Bluetooth is off")
+            addEmptyRow(container, "Bluetooth is off — tap to turn on") {
+                try {
+                    context.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                } catch (_: Exception) {
+                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                }
+                dialog.dismiss()
+            }
             return
         }
-        btTransport.initProfile()
+        btTransport.ensureRegistered()
         val devices = btTransport.getPairedDevices()
         if (devices.isEmpty()) {
             addEmptyRow(container, "No paired devices — tap Pair New above")

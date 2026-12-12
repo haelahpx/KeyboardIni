@@ -2,8 +2,12 @@ package com.keyboardini.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.graphics.drawable.GradientDrawable
 import android.hardware.Sensor
@@ -103,6 +107,21 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private val modifierViews = mutableMapOf<Int, TextView>()
     private var ignoreTextChange = false
     private var lastSyncedText = ""
+    private var btReceiverRegistered = false
+
+    private val btStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == BluetoothAdapter.ACTION_STATE_CHANGED) {
+                val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                if (state == BluetoothAdapter.STATE_ON) {
+                    btTransport.ensureRegistered()
+                    if (prefs.autoConnect && currentStatus.state == ConnectionState.DISCONNECTED) {
+                        tryAutoConnect()
+                    }
+                }
+            }
+        }
+    }
 
     private val btPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -183,9 +202,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         btTransport = BluetoothHidTransport(this) { status -> onTransportStatus(status) }
 
-        if (btTransport.hasBluetoothPermission() && btTransport.isBluetoothEnabled()) {
-            btTransport.initProfile()
-        }
+        registerReceiver(btStateReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+        btReceiverRegistered = true
 
         setupTopBar()
         setupSidebarDrawer()
@@ -1162,6 +1180,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     override fun onResume() {
         super.onResume()
         updateAirMouseState()
+        if (btTransport.hasBluetoothPermission() && btTransport.isBluetoothEnabled()) {
+            btTransport.ensureRegistered()
+            if (prefs.autoConnect && currentStatus.state == ConnectionState.DISCONNECTED && !btTransport.isConnected()) {
+                tryAutoConnect()
+            }
+        }
     }
 
     override fun onPause() {
@@ -1290,6 +1314,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (btReceiverRegistered) {
+            try {
+                unregisterReceiver(btStateReceiver)
+            } catch (_: Exception) {
+            }
+            btReceiverRegistered = false
+        }
         sensorManager?.unregisterListener(this)
         btTransport.release()
     }
