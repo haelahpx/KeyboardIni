@@ -482,14 +482,8 @@ class BluetoothHidTransport(
                     }
                     if (wasConnected || wasTarget) {
                         cancelTimeout()
-                        if (!wasConnected && rePairStep == 0 && !autoRePairedInAttempt.contains(device.address)) {
-                            // Likely stale/mismatched Bluetooth link key (e.g. dual-boot or re-paired PC):
-                            // automatically forget the stale bond, trigger fresh pairing, and reconnect!
-                            autoRePairedInAttempt.add(device.address)
-                            Log.d(TAG, "Connection rejected for $name — auto forgetting & re-pairing…")
-                            mainHandler.post { rePairAndConnect(device) }
-                        } else if (rePairStep == 0) {
-                            val msg = if (wasConnected) "" else "Could not connect to $name — ensure PC is discoverable"
+                        if (rePairStep == 0) {
+                            val msg = if (wasConnected) "" else "Could not connect to $name — tap Pair New or connect from PC"
                             notifyStatus(ConnectionState.DISCONNECTED, "", msg)
                         }
                     }
